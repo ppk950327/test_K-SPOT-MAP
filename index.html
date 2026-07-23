@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>K-SPOT MAP | K-POP 아이돌 고향 성지순례</title>
+  <meta name="description" content="K-POP 노래를 기반으로 아이돌 멤버의 고향을 탐방하고 위치 기반 실시간 성지순례 명소와 길안내를 제공하는 모바일 앱 서비스">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css?v=8">
+</head>
+<body>
+
+  <!-- Outer Ambient Backdrop for Desktop Centering -->
+  <div class="desktop-background">
+    <!-- Centered Mobile Smartphone Frame (max-width: 430px) -->
+    <div class="mobile-frame">
+      
+      <!-- Top Speaker Notch / Status Bar Aesthetic -->
+      <div class="mobile-status-bar">
+        <span class="status-time" id="statusBarTime">9:41</span>
+        <div class="mobile-notch"></div>
+        <div class="status-icons">
+          <i class="fa-solid fa-signal"></i>
+          <i class="fa-solid fa-wifi"></i>
+          <i class="fa-solid fa-battery-full"></i>
+        </div>
+      </div>
+
+      <!-- App Glass Header -->
+      <header class="app-header">
+        <div class="brand-logo">
+          <div class="logo-badge">
+            <i class="fa-solid fa-compact-disc fa-spin-pulse" style="--fa-animation-duration: 6s;"></i>
+          </div>
+          <div class="logo-text">
+            <h1>K-SPOT MAP</h1>
+            <p>K-POP Hometown Pilgrimage</p>
+          </div>
+        </div>
+        <button type="button" id="gpsBtn" class="gps-btn" title="내 GPS 위치">
+          <i class="fa-solid fa-location-crosshairs"></i> GPS
+        </button>
+      </header>
+
+      <!-- Search & Location Inputs -->
+      <div class="search-section">
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input 
+            type="text" 
+            id="searchInput" 
+            class="search-input" 
+            placeholder="노래 제목(봄날, Hype Boy) 또는 아이돌(지민, 뉴진스)..." 
+            autocomplete="off" 
+          />
+          <button type="button" id="clearSearchBtn" class="clear-btn"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="location-picker">
+          <i class="fa-solid fa-compass" style="color:var(--accent-cyan);"></i>
+          <select id="locationSelect" class="location-select">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div class="category-toolbar">
+        <div class="category-pills" id="categoryPills">
+          <button class="category-pill active" data-category="all">전체</button>
+          <button class="category-pill" data-category="맛집">맛집</button>
+          <button class="category-pill" data-category="학교">학교</button>
+          <button class="category-pill" data-category="공원">공원</button>
+          <button class="category-pill" data-category="추억의 장소">추억</button>
+          <button class="category-pill" data-category="카페">카페</button>
+        </div>
+        <select id="sortSelect" class="sort-select">
+          <option value="recommended">추천순</option>
+          <option value="distance">거리순</option>
+          <option value="rating">평점순</option>
+        </select>
+      </div>
+
+      <!-- Main Content Area (Map vs List View Switcher) -->
+      <main class="mobile-content-body">
+        
+        <!-- View 1: Leaflet Dark Map Section -->
+        <section class="view-section active" id="mapSection">
+          <div id="map"></div>
+          <div class="map-badge" id="currentLocationBadge">
+            <span class="dot"></span>
+            <span id="locationBadgeText">현재 기준: 내 위치</span>
+          </div>
+        </section>
+
+        <!-- View 2: Pilgrimage Spot List Section -->
+        <section class="view-section" id="listSection">
+          <div class="list-summary-bar">
+            <span id="resultsCount">탐색된 성지 <strong>0</strong>개</span>
+          </div>
+          <div id="cardsContainer" class="cards-container">
+            <!-- Dynamic cards -->
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Mini Audio Player Bar (Actual K-POP MV/Music Launcher) -->
+      <div class="bottom-music-bar" id="musicPlayerBar">
+        <div class="music-info">
+          <div class="music-disc" id="musicDisc"></div>
+          <div class="music-text">
+            <span class="music-title" id="musicTitle">BTS - 봄날 (Spring Day)</span>
+            <span class="music-sub">클릭 시 공식 M/V / 원곡 재생</span>
+          </div>
+        </div>
+        <button type="button" id="btnOpenYoutubePlayer" class="music-play-btn" title="공식 M/V 재생">
+          <i class="fa-solid fa-play"></i>
+        </button>
+      </div>
+
+      <!-- Bottom Mobile App Navigation Bar -->
+      <nav class="bottom-nav">
+        <button class="nav-tab active" id="tabMap" data-view="map">
+          <i class="fa-solid fa-map-location-dot"></i>
+          <span>지도</span>
+        </button>
+        <button class="nav-tab" id="tabList" data-view="list">
+          <i class="fa-solid fa-list-ul"></i>
+          <span>성지 리스트</span>
+        </button>
+        <button class="nav-tab" id="tabMusic" data-view="music">
+          <i class="fa-brands fa-youtube" style="color:#ff4444;"></i>
+          <span>원곡 M/V</span>
+        </button>
+      </nav>
+
+      <!-- YouTube Real K-POP Official Audio/MV Player Drawer Modal (Placed INSIDE mobile-frame) -->
+      <div class="modal-overlay" id="youtubeModal">
+        <div class="modal-drawer glass-panel">
+          <div class="drawer-header">
+            <div class="drawer-title">
+              <i class="fa-brands fa-youtube" style="color:#ff4444; font-size:1.2rem;"></i>
+              <div>
+                <h3 id="ytModalTitle">BTS - 봄날 (Spring Day)</h3>
+                <p style="font-size:0.72rem; color:var(--text-muted);">공식 K-POP 뮤직비디오</p>
+              </div>
+            </div>
+            <button type="button" class="close-btn" id="ytModalCloseBtn"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="drawer-body">
+            <div class="video-container">
+              <iframe id="ytIframe" src="" title="K-POP YouTube Player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spot Detail & Route Navigation Modal (Placed INSIDE mobile-frame) -->
+      <div class="modal-overlay" id="spotModal">
+        <div class="modal-content glass-panel">
+          <button type="button" class="close-btn modal-close-pos" id="modalCloseBtn"><i class="fa-solid fa-xmark"></i></button>
+          
+          <div class="modal-banner">
+            <img src="" alt="성지 사진" id="modalImage" />
+            <div class="banner-overlay"></div>
+          </div>
+
+          <div class="modal-body">
+            <div class="modal-title-group">
+              <h2 id="modalSpotName">부산 회동동 회동초등학교</h2>
+              <div class="modal-badge-row">
+                <span id="modalIdolInfo" class="badge-idol"><i class="fa-solid fa-music"></i> BTS 지민</span>
+                <span id="modalCategory" class="badge-category">추억의 장소</span>
+              </div>
+            </div>
+
+            <!-- Real K-POP Audio/MV Action Button -->
+            <button type="button" id="btnModalPlayMusic" class="btn-primary-gradient">
+              <i class="fa-brands fa-youtube" style="font-size:1.1rem; color:#fff;"></i>
+              <span id="modalSongBtnText">공식 M/V / 원곡 재생</span>
+            </button>
+
+            <!-- Episode Vertical Box -->
+            <div class="modal-card-box episode-glass-card">
+              <h4><i class="fa-solid fa-quote-left"></i> 고향 에피소드</h4>
+              <blockquote id="modalEpisode" class="episode-quote"></blockquote>
+            </div>
+
+            <!-- Address & Tags Vertical Box -->
+            <div class="modal-card-box">
+              <h4><i class="fa-solid fa-map-pin"></i> 위치 & 태그</h4>
+              <p id="modalAddress" style="font-size:0.85rem; color:#e5e7eb; margin-bottom:0.5rem;"></p>
+              <div id="modalTags" class="tag-row"></div>
+            </div>
+
+            <!-- Route Guidance Vertical Box -->
+            <div class="modal-card-box">
+              <h4><i class="fa-solid fa-route"></i> 내 위치 길안내</h4>
+              <div class="route-tabs" id="routeModes">
+                <button class="route-tab active" data-mode="walk"><i class="fa-solid fa-walking"></i> 도보</button>
+                <button class="route-tab" data-mode="transit"><i class="fa-solid fa-bus"></i> 대중교통</button>
+                <button class="route-tab" data-mode="car"><i class="fa-solid fa-car"></i> 차량</button>
+              </div>
+              <div class="route-info-box">
+                <span>거리: <strong id="routeDistanceText">0 km</strong></span>
+                <span>예상 소요: <strong id="routeTimeText">0분</strong></span>
+              </div>
+              <div class="external-nav-btns" style="display: flex; flex-direction: column; gap: 0.4rem; width: 100%;">
+                <a href="#" target="_blank" id="btnGoogleMap" class="nav-app-btn" style="background:#4285F4 !important; color:#fff !important; font-weight: 700; border: none; box-shadow: 0 4px 12px rgba(66, 133, 244, 0.4), inset 0 -2px 0 rgba(0,0,0,0.15) !important; display: flex; align-items: center; justify-content: center; gap: 0.35rem;"><i class="fa-solid fa-map-marked-alt"></i> Google Maps 구글맵 길안내</a>
+                <div style="display: flex; gap: 0.4rem; width: 100%;">
+                  <a href="#" target="_blank" id="btnKakaoMap" class="nav-app-btn">카카오맵</a>
+                  <a href="#" target="_blank" id="btnNaverMap" class="nav-app-btn">네이버지도</a>
+                </div>
+              </div>
+            </div>
+
+            <!-- Visit Guestbook Button -->
+            <button type="button" id="btnOpenGuestbook" class="btn-primary-gradient btn-guestbook" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">
+              <i class="fa-solid fa-camera-retro" style="font-size:1.1rem; color:#fff;"></i>
+              <span>📸 성지순례 방문 인증하기 (방명록)</span>
+            </button>
+
+            <!-- Nearby Spots Vertical Box -->
+            <div class="modal-card-box">
+              <h4><i class="fa-solid fa-compass"></i> 이 근처 다른 성지순례 장소</h4>
+              <div id="nearbySpotsContainer" class="nearby-spots-list">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Guestbook Modal (Placed INSIDE mobile-frame) -->
+      <div class="modal-overlay" id="guestbookModal">
+        <div class="modal-content glass-panel" style="max-height: 80%;">
+          <button type="button" class="close-btn modal-close-pos" id="guestbookCloseBtn"><i class="fa-solid fa-xmark"></i></button>
+          
+          <div class="modal-body" style="padding-top: 1.5rem;">
+            <div class="modal-title-group" style="margin-bottom: 0.5rem;">
+              <h2 style="font-size: 1.1rem;"><i class="fa-solid fa-book-open" style="color: var(--primary-neon);"></i> 성지순례 방명록</h2>
+              <p id="guestbookSpotName" style="font-size: 0.78rem; color: var(--text-muted);"></p>
+            </div>
+
+            <!-- Guestbook Form -->
+            <form id="guestbookForm" class="guestbook-form" onsubmit="return false;">
+              <div class="input-group" style="margin-bottom: 0.4rem;">
+                <input type="text" id="gbNickname" placeholder="닉네임 (최대 10자)" maxlength="10" required style="width: 100%; padding: 0.5rem 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-glass); background: rgba(255,255,255,0.05); color:#fff; font-size:0.8rem; outline:none;" />
+              </div>
+              <div class="input-group" style="margin-bottom: 0.4rem;">
+                <textarea id="gbMessage" placeholder="따뜻한 응원글이나 방문 소감을 남겨주세요... (최대 100자)" maxlength="100" rows="3" required style="width: 100%; padding: 0.5rem 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-glass); background: rgba(255,255,255,0.05); color:#fff; font-size:0.8rem; outline:none; resize:none;"></textarea>
+              </div>
+              <button type="submit" class="btn-primary-gradient" style="font-size: 0.8rem; padding: 0.5rem;">방문 인증 등록</button>
+            </form>
+
+            <hr style="border: none; border-top: 1px solid var(--border-glass); margin: 0.6rem 0;" />
+
+            <!-- Guestbook Entries List -->
+            <h4 style="font-size: 0.78rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.4rem;">
+              <i class="fa-solid fa-comments"></i> 실시간 방명록 목록 (<span id="gbCount">0</span>)
+            </h4>
+            <div id="guestbookList" class="guestbook-list" style="max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.4rem;">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="data.js?v=8"></script>
+  <script src="app.js?v=8"></script>
+</body>
+</html>
